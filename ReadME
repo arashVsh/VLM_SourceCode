@@ -1,0 +1,248 @@
+# Structured Prompt Consistency for Adversarial Image Detection with Frozen Vision-Language Models
+
+This repository implements a semantic-consistency framework for adversarial image detection with frozen vision-language models. The method detects adversarial images by analyzing how an input image aligns with a structured set of general semantic prompts, instead of relying only on the final zero-shot prediction or a single confidence score.
+
+The detector uses a frozen CLIP-style vision-language model to extract image-text similarity patterns. These similarities are summarized using category-level statistics, prompt-graph consistency features, clean-distribution residuals, graph-diffusion features, and stability features under small image transformations. The resulting feature vector is passed to a lightweight MLP detector that predicts whether an input is clean or adversarial.
+
+## Project structure
+
+```bash
+Detection/
+├── Inference/
+│   ├── EvaluateDetector.py
+│   └── EvaluateMSPDetector.py
+│
+├── Pretraining/
+│   ├── Anchors.py
+│   ├── ARFStats.py
+│   └── PromptGraph.py
+│
+├── Training/
+│   ├── AutoAttackCLIP.py
+│   ├── CWAttack.py
+│   ├── FeatureExtractor.py
+│   ├── FlowAttack.py
+│   ├── MahalanobisDetector.py
+│   ├── MIFGSMAttack.py
+│   ├── MSA.py
+│   ├── PGDAttack.py
+│   ├── TrainDetectorEnergy.py
+│   └── TrainDetectorMSP.py
+│
+└── Utils/
+    └── AdvCache.py
+
+abalation.py
+adaptive_pgd_continual_cifar10.py
+Constants.py
+Experiment.py
+Loader.py
+main.py
+make_real_feature_vector_figure.py
+make_real_vlm_similarity_figure.py
+plot_adaptive_pgd_results.py
+plotter.py
+Utils.py
+```
+
+## Main scripts
+
+### `main.py`
+
+This is the main entry point for the standard adversarial detection experiment. It runs the full pipeline, including dataset loading, frozen VLM feature extraction, adversarial example generation, semantic feature extraction, detector training, validation, and evaluation.
+
+Use this script for the standard experiments.
+
+### `abalation.py`
+
+This script runs the ablation study. It evaluates different subsets of the semantic feature vector to measure the contribution of category features, graph features, residual features, and stability features.
+
+Use this script to reproduce the feature-group ablation experiments.
+
+## Main components
+
+### Semantic prompts
+
+The project uses a set of general semantic prompts grouped into broad categories such as animals, vehicles, people, food, objects, scenes, and plants. These prompts are not tied to dataset-specific class labels. They are used to build a semantic response profile for each image.
+
+Relevant files:
+
+```bash
+Detection/Pretraining/Anchors.py
+Detection/Pretraining/PromptGraph.py
+```
+
+### Prompt graph
+
+Prompt embeddings are connected through a graph based on text-embedding similarity. The image-text similarity vector is treated as a signal over this graph, allowing the detector to measure semantic smoothness and local inconsistencies among related prompts.
+
+Relevant files:
+
+```bash
+Detection/Pretraining/PromptGraph.py
+Detection/Training/FeatureExtractor.py
+```
+
+### Feature extraction
+
+The feature extractor builds the final semantic feature vector from several feature groups:
+
+```bash
+category-level semantic statistics
+prompt-graph consistency features
+clean-distribution residual features
+graph-diffusion features
+transformation-stability features
+```
+
+Relevant file:
+
+```bash
+Detection/Training/FeatureExtractor.py
+```
+
+### Adversarial attacks
+
+The repository includes implementations of several attacks against CLIP-style zero-shot image-text classification logits:
+
+```bash
+Detection/Training/PGDAttack.py
+Detection/Training/MIFGSMAttack.py
+Detection/Training/CWAttack.py
+Detection/Training/AutoAttackCLIP.py
+Detection/Training/FlowAttack.py
+```
+
+### Detector training and evaluation
+
+The detector is a lightweight MLP trained on the extracted semantic feature vectors. The VLM backbone remains frozen during detector training.
+
+Relevant files:
+
+```bash
+Detection/Training/TrainDetectorEnergy.py
+Detection/Training/TrainDetectorMSP.py
+Detection/Inference/EvaluateDetector.py
+Detection/Inference/EvaluateMSPDetector.py
+```
+
+## Setup
+
+Create a Python environment:
+
+```bash
+python -m venv .venv
+```
+
+Activate the environment on Linux or macOS:
+
+```bash
+source .venv/bin/activate
+```
+
+Activate the environment on Windows PowerShell:
+
+```bash
+.venv\Scripts\Activate.ps1
+```
+
+Upgrade pip:
+
+```bash
+python -m pip install --upgrade pip
+```
+
+Install the required dependencies:
+
+```bash
+pip install -r requirements.txt
+```
+
+If AutoAttack is not included in the environment or cannot be installed through `requirements.txt`, install it separately from its official source or disable AutoAttack experiments in the experiment configuration.
+
+## Configuration
+
+Before running experiments, check the configuration files:
+
+```bash
+Constants.py
+Experiment.py
+```
+
+These files define the dataset, model backbone, attack type, training settings, output paths, and other experiment-level options.
+
+## Run the standard experiment
+
+Run the main detection pipeline with:
+
+```bash
+python main.py
+```
+
+This script runs the default experiment configuration. Depending on the selected settings, it may generate adversarial examples, cache them, extract semantic features, train the detector, and report evaluation metrics.
+
+## Run the ablation study
+
+Run the ablation study with:
+
+```bash
+python abalation.py
+```
+
+This evaluates different feature-group combinations and reports their detection performance.
+
+## Optional scripts
+
+Generate the real VLM similarity figure:
+
+```bash
+python make_real_vlm_similarity_figure.py
+```
+
+Generate the real feature-vector figure:
+
+```bash
+python make_real_feature_vector_figure.py
+```
+
+Plot adaptive PGD results:
+
+```bash
+python plot_adaptive_pgd_results.py
+```
+
+Run continual adaptive PGD training on CIFAR-10:
+
+```bash
+python adaptive_pgd_continual_cifar10.py
+```
+
+## Outputs
+
+Depending on the configuration, the scripts may produce:
+
+```bash
+trained detector checkpoints
+cached adversarial examples
+extracted semantic feature vectors
+evaluation metrics
+plots and figures
+```
+
+Common evaluation metrics include accuracy, F1 score, ROC-AUC, and TPR at low false-positive rate.
+
+## Notes
+
+The VLM backbone is used as a frozen feature extractor.
+
+The detector is trained only on compact semantic feature vectors.
+
+Adversarial examples are generated against zero-shot image-text classification logits.
+
+The semantic prompts used for detection are separate from the dataset class prompts used for attack generation.
+
+Cached adversarial examples may be reused to avoid regenerating attacks repeatedly.
+
+## Citation
+
+If this code is used in a research project, please cite the corresponding paper or preprint when available.
